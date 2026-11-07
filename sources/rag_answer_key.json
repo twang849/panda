@@ -1,0 +1,14 @@
+{
+  "Lock Contention": {
+    "tickets": [100984, 206270, 147948, 93545, 202455],
+    "documents": ["innodb-locking", "innodb-deadlocks", "innodb-deadlocks-handling"]
+  },
+  "DB Backup": {
+    "tickets": [20, 19532, 84223, 84572, 71961],
+    "documents": ["mysqldump", "backup-methods"]
+  },
+  "Poorly Written Query": {
+    "tickets": [3780, 145400, 204955, 172530],
+    "documents": ["select-optimization", "using-explain", "explain-output"]
+  }
+}

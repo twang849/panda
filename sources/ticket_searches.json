@@ -1,0 +1,12 @@
+{
+  "Poorly Written Query": ["slow query", "query full table scan", "optimize slow select", "query takes too long"],
+  "Poor Physical Design": ["missing index", "index not used", "table design performance", "slow without index"],
+  "Workload Spike": ["too many connections", "high load traffic spike", "sudden increase queries", "max_connections performance"],
+  "I/O Saturation": ["disk io", "iowait", "innodb_io_capacity", "high disk usage", "io performance", "slow disk", "iops", "ssd performance"],
+  "DB Backup": ["mysqldump performance", "backup slows server", "mysqldump locks", "backup large database"],
+  "Table Restore": ["restore slow", "import dump slow", "mysqldump restore time", "load data slow"],
+  "CPU Saturation": ["high cpu usage", "cpu 100%", "mysqld cpu", "cpu bottleneck"],
+  "Flush Log/Table": ["flush tables", "flush logs", "innodb log flush", "dirty pages flushing"],
+  "Network Congestion": ["network latency", "slow network", "lost connection during query", "max_allowed_packet"],
+  "Lock Contention": ["lock wait timeout", "deadlock", "row lock contention", "innodb lock waits"]
+}

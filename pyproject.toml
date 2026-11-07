@@ -3,6 +3,10 @@ name = "panda"
 version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "numpy>=2.2.6",
     "openai",
     "python-dotenv>=1.2.4",
+    "requests>=2.34.2",
+    "scipy>=1.15.3",
 ]
