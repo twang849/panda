@@ -10,6 +10,7 @@ The data used in the original Panda paper is private, so this project uses publi
 - `agent.py`: the agent, built with the OpenAI Agents SDK.
 - `verifier.py`: Answer Verification. A second LLM call labels each answer as accept, reject or neutral against the documents and telemetry. An answer that is not accepted is generated again, up to 3 tries. After 3 failed tries the program shows a failure message with links to the related manual pages. Forum posts are left out of that list.
 - `attribution.py`: Source Attribution. After an answer is verified, it lists the retrieved manual pages as sources, each with the sentences that the answer copied from it. It adds a mark such as `[s1]` after each answer sentence that is copied word for word from a passage. Forum posts are left out.
+- `affordance.py`: the Affordance Mechanism. It tells the agent to add an `Expected impact:` line after each fix, and it prints a warning when an answer has a high-risk action such as `DROP` or `DELETE`.
 - `feedback.py`: saves each rated answer, and finds past rated answers to similar questions.
 - `features.py`: the Feature Extractor. It picks the telemetry metrics that relate to a question and describes each one with a few numbers.
 - `context.py`: the Context Aggregator. It puts the documents, the telemetry features and the question in one JSON object for the agent.
@@ -162,6 +163,14 @@ Before each new question goes to the agent, `feedback.py` finds the most similar
 - `feedback_vectors`: the embedding of each question, with the same `helpful` value. Its `rowid` is the same as `feedback.id`.
 
 The question embedding made for the message check is used again here, so feedback adds no OpenAI cost.
+
+### Affordance
+
+This follows section 2.5 of the paper. `affordance.py` does two things:
+
+**Expected impact.** `INSTRUCTIONS` in `affordance.py` is added to the agent's instructions. It tells the agent to write a line that starts with `Expected impact:` after each fix. The line names one telemetry metric that the fix should change, and the usual change that the documents report for that fix. If the documents do not report it, the agent must say so and must not invent numbers.
+
+**High-risk actions.** `RISKS` in `affordance.py` is a fixed list of 10 actions that can lose data or stop the database, for example `DROP`, `DELETE`, `KILL`, a change of isolation level and a server restart. Each has a search pattern and a one-line reason. After an answer is verified, `repl.py` searches the answer for each pattern and prints a `--- Warning ---` section that lists each action found and its reason. This needs no OpenAI call.
 
 ## Testing search with the answer key
 

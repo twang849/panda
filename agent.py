@@ -5,6 +5,8 @@ import os
 from agents import Agent, Runner
 from dotenv import load_dotenv
 
+import affordance
+
 load_dotenv()
 
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-6-luna")
@@ -21,8 +23,8 @@ INSTRUCTIONS = (
     "on the documents and the telemetry, and name the metrics and documents you used. "
     "When a sentence from a document supports your point, use that sentence word for "
     "word, so that the program can cite it. "
-    "Answer only the new question."
-)
+    "Answer only the new question. "
+) + affordance.INSTRUCTIONS
 
 
 def build():

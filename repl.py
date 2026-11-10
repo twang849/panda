@@ -5,6 +5,7 @@ import sqlite_vec
 from agents import AgentsException
 from openai import OpenAI, OpenAIError
 
+import affordance
 import agent
 import attribution
 import context
@@ -141,6 +142,9 @@ def main():
                 print(f"--- Answer ---\n{verifier.failure_message(chunks)}")
                 return
             print(f"--- Answer ---\n{attribution.attribute(answer, chunks)}")
+            warning = affordance.warn(answer)
+            if warning:
+                print(f"--- Warning ---\n{warning}")
             rating = ask_feedback()
             if rating is not None:
                 feedback.save(store, question, vector, answer, rating)
