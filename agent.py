@@ -19,6 +19,8 @@ INSTRUCTIONS = (
     "has features of metrics measured on the user's database, which compare a normal "
     "period with the problem period. 'question' is the new question. Base your answer "
     "on the documents and the telemetry, and name the metrics and documents you used. "
+    "When a sentence from a document supports your point, use that sentence word for "
+    "word, so that the program can cite it. "
     "Answer only the new question."
 )
 

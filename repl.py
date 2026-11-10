@@ -6,6 +6,7 @@ from agents import AgentsException
 from openai import OpenAI, OpenAIError
 
 import agent
+import attribution
 import context
 import features
 import feedback
@@ -139,7 +140,7 @@ def main():
             if answer is None:
                 print(f"--- Answer ---\n{verifier.failure_message(chunks)}")
                 return
-            print(f"--- Answer ---\n{answer}")
+            print(f"--- Answer ---\n{attribution.attribute(answer, chunks)}")
             rating = ask_feedback()
             if rating is not None:
                 feedback.save(store, question, vector, answer, rating)

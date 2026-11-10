@@ -9,6 +9,7 @@ The data used in the original Panda paper is private, so this project uses publi
 - `repl.py`: a command-line prompt. It checks each question against the embeddings, adds related documents and telemetry features, sends it to the agent, verifies the answer, then asks if the answer was helpful.
 - `agent.py`: the agent, built with the OpenAI Agents SDK.
 - `verifier.py`: Answer Verification. A second LLM call labels each answer as accept, reject or neutral against the documents and telemetry. An answer that is not accepted is generated again, up to 3 tries. After 3 failed tries the program shows a failure message with links to the related manual pages. Forum posts are left out of that list.
+- `attribution.py`: Source Attribution. After an answer is verified, it lists the retrieved manual pages as sources, each with the sentences that the answer copied from it. It adds a mark such as `[s1]` after each answer sentence that is copied word for word from a passage. Forum posts are left out.
 - `feedback.py`: saves each rated answer, and finds past rated answers to similar questions.
 - `features.py`: the Feature Extractor. It picks the telemetry metrics that relate to a question and describes each one with a few numbers.
 - `context.py`: the Context Aggregator. It puts the documents, the telemetry features and the question in one JSON object for the agent.
