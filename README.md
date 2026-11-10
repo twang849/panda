@@ -7,10 +7,10 @@ The data used in the original Panda paper is private, so this project uses publi
 ## What exists today
 
 - `repl.py`: a command-line chat with an OpenAI model. It isn't connected to the data yet.
-- `pipeline/`: three scripts that build the data files.
+- `pipeline/`: four scripts that build the data files, including the embeddings.
 - `sources/`: the hand-written lists those scripts use.
 
-There is no search, embedding, document splitting or prompt code yet.
+Pages and posts are split into chunks and embedded, but there is no search or prompt code yet.
 
 ## Setup
 
@@ -42,9 +42,10 @@ The built `data/` folder is stored in git, so you only need these steps to rebui
 uv run python -m pipeline.telemetry
 uv run python -m pipeline.documents
 uv run python -m pipeline.tickets
+uv run python -m pipeline.embeddings
 ```
 
-None of these steps use OpenAI, so they have no OpenAI cost.
+The first three steps don't use OpenAI. The last step **does** use OpenAI and costs about 5 cents. It needs the `.env` file described in Setup, and it must run after the documents and tickets steps.
 
 ### Saving the manual pages
 
@@ -68,6 +69,7 @@ All output goes to `data/processed/`.
 | `telemetry_answers.json` | The correct problem name for each run | 110 answers |
 | `documents.jsonl` | Full pages from the MySQL 8.4 Reference Manual | 32 pages |
 | `tickets.jsonl` | Solved MySQL posts from DBA Stack Exchange | About 157 posts |
+| `embeddings.db` | SQLite file with text chunks of the pages and posts, and their embeddings | About 780 chunks |
 
 ### Telemetry
 
@@ -86,7 +88,7 @@ Don't give the LLM the raw row lists. Only `Poor Physical Design` runs have rows
 
 ### Documents
 
-Each record has `document_id`, `source`, `url`, `title` and `text`. Menus and other page furniture are removed. Pages are not split into smaller pieces.
+Each record has `document_id`, `source`, `url`, `title` and `text`. Menus and other page furniture are removed. Pages are kept whole here and are split into chunks only in `embeddings.db`.
 
 ### Tickets
 
@@ -95,6 +97,19 @@ Each record has `ticket_id`, `url`, `title`, `question`, `accepted_answer`, `que
 Posts must be tagged `mysql` and have an accepted answer. The question must score at least 2 and the answer at least 1. The script keeps up to 15 posts per problem type, using the search terms in `sources/ticket_searches.json`.
 
 These automatic searches are loose, so only about a third of the posts look useful for their problem type, based on a review of their titles. `Flush Log/Table` and `Network Congestion` have almost nothing useful.
+
+### Embeddings
+
+`embeddings.db` is a SQLite file. It uses the [sqlite-vec](https://github.com/asg017/sqlite-vec) extension, so load that extension before you read it.
+
+Each page (title and text) and each post (title, question and accepted answer) is split into chunks of at most 500 tokens. A new chunk starts with the last 50 or so tokens of the chunk before it. Each chunk is embedded with OpenAI's `text-embedding-3-large` model (3,072 numbers). `search_term` is not embedded. The telemetry is not embedded, because it is numbers, not text.
+
+The file has two tables:
+
+- `chunks`: one row for each chunk, with `id`, `source_type` (`document` or `ticket`), `source_id` (the `document_id`, or the `ticket_id` as text), `title`, `url`, `chunk_index` (0 for the first chunk of an item) and `text`.
+- `chunk_vectors`: the embedding of each chunk. Its `rowid` is the same as `chunks.id`. It uses cosine distance, so search it with `WHERE embedding MATCH ? AND k = 10`.
+
+Every rebuild deletes the old file and makes a new one.
 
 ## Testing search with the answer key
 
@@ -113,6 +128,14 @@ When you build the search:
 - **Don't search `search_term`.** The chosen posts have it set to `hand-picked`, which gives them away. Search only the title, question and answer.
 - **Score on whether a listed item appears in the top results.** Not every other item is off-topic, so a search shouldn't lose points for finding a useful post that isn't on the list.
 
+### Example questions
+
+The paper's example questions name Aurora wait events, which this data doesn't have. These three questions describe the same kind of problem using the DBSherlock metrics, one for each problem in the answer key:
+
+- **`Lock Contention`:** For my MySQL database, I see a lot of sessions waiting for row locks, and the lock wait time keeps going up. What's the issue and how can I fix it?
+- **`DB Backup`:** For my MySQL database, queries get slow every time `mysqldump` runs, and disk reads go up sharply. What's the issue and how can I fix it?
+- **`Poorly Written Query`:** For my MySQL database, I see high CPU use and a very large number of "read next row" requests, but few rows are changed. What's the issue and how can I fix it?
+
 ## Known limits
 
 - The telemetry uses labeled problem periods. The paper detects these automatically, so Panda gets information here that it wouldn't have in real use.
@@ -120,7 +143,6 @@ When you build the search:
 - DBSherlock has no SQL text, table definitions or wait events.
 - The telemetry comes from a 2016 MySQL setup, while the documents describe MySQL 8.4. Some settings and behavior may differ.
 - The manual is mainly a reference guide, so it has less step-by-step troubleshooting advice than the paper's documents. It says little about backups slowing a server down.
-- The `mysqldump` page is very long, so its useful parts may be hard to find until pages are split.
 - Forum posts are public posts, not customer tickets, and they aren't linked to specific runs.
 - A few tickets have no license listed for the question, because Stack Exchange didn't return one.
 

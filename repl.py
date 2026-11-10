@@ -2,12 +2,32 @@ import os
 import readline
 import sys
 
+import sqlite_vec
 from dotenv import load_dotenv
 from openai import OpenAI, OpenAIError
+
+from pipeline import embeddings
 
 load_dotenv()
 
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-6-luna")
+THRESHOLD = 0.4
+
+
+def best_match(client, connection, text):
+    response = client.embeddings.create(
+        model=embeddings.MODEL,
+        input=text,
+        dimensions=embeddings.DIMENSIONS,
+    )
+    vector = sqlite_vec.serialize_float32(response.data[0].embedding)
+    title, distance = connection.execute(
+        "SELECT chunks.title, chunk_vectors.distance "
+        "FROM chunk_vectors JOIN chunks ON chunks.id = chunk_vectors.rowid "
+        "WHERE embedding MATCH ? AND k = 1",
+        (vector,),
+    ).fetchone()
+    return title, 1 - distance
 
 
 def send(client, text, previous_id):
@@ -39,6 +59,7 @@ def main():
     except OpenAIError:
         sys.exit("OPENAI_API_KEY is not set.")
 
+    connection = embeddings.open_database(embeddings.DATABASE_PATH)
     print(f"Model: {MODEL}. Type /reset to start over, /exit to quit.")
     previous_id = None
 
@@ -59,6 +80,11 @@ def main():
             continue
 
         try:
+            title, score = best_match(client, connection, text)
+            print(f"Best match: {title} (score {score:.3f})")
+            if score < THRESHOLD:
+                print(f"Score is below {THRESHOLD}. Message not sent.")
+                continue
             previous_id = send(client, text, previous_id)
         except OpenAIError as error:
             print(f"\nError: {error}", file=sys.stderr)
