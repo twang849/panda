@@ -27,21 +27,13 @@ def build():
     return Agent(name="Panda", instructions=INSTRUCTIONS, model=MODEL)
 
 
-async def stream_reply(agent, text):
-    result = Runner.run_streamed(agent, text)
-    parts = []
-    async for event in result.stream_events():
-        if event.type != "raw_response_event":
-            continue
-        if event.data.type == "response.output_text.delta":
-            parts.append(event.data.delta)
-            print(event.data.delta, end="", flush=True)
-    print()
-    return "".join(parts)
+async def reply(agent, text):
+    result = await Runner.run(agent, text)
+    return result.final_output
 
 
 def send(agent, text):
-    task = LOOP.create_task(stream_reply(agent, text))
+    task = LOOP.create_task(reply(agent, text))
     try:
         return LOOP.run_until_complete(task)
     except KeyboardInterrupt:

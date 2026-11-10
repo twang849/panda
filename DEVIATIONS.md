@@ -9,3 +9,5 @@ The paper extracts "trend, seasonality, mean, p95, and correlation score" for ea
 The paper also identifies problematic SQL queries and collects their SQL text and the database schema. DBSherlock has no query statistics, SQL text or schema, so we leave this part out. The Context Aggregator therefore includes the top 3 document chunks but no SQL query texts.
 
 The paper reads telemetry from the user's own database. We always use one fixed DBSherlock run with the problem "Lock Contention" (`run_0276628033`).
+
+In Answer Verification, the paper uses "the retrieved documents and tickets" as the premise. Our answers also use telemetry features, and the documents alone cannot support a claim about a metric, so our premise is the full context: the documents, the tickets and the telemetry features. The paper does not give the verifier prompt, so we wrote our own. The answer is no longer shown word by word while it is generated, because a rejected answer must not be shown. It is shown only after the verifier accepts it.

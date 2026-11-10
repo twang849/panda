@@ -9,6 +9,7 @@ import agent
 import context
 import features
 import feedback
+import verifier
 from pipeline import embeddings
 
 THRESHOLD = 0.4
@@ -89,6 +90,7 @@ def main():
     store = feedback.open_store()
     run = features.load_run()
     panda = agent.build()
+    checker = verifier.build()
     print(
         f"Model: {agent.MODEL}. Telemetry run: {run['run_id']}. "
         "The program ends after one answer."
@@ -128,11 +130,16 @@ def main():
             metrics = features.top_metrics(connection, [chunk["id"] for chunk in chunks])
             extracted = features.extract(run, metrics)
             print(f"Metrics used: {describe(extracted)}")
-            text = context.build(text, chunks, run["run_id"], extracted)
+            premise = context.build(text, chunks, run["run_id"], extracted)
+            text = premise
             if examples:
                 text = f"{examples}\n\nContext for the new question:\n{text}"
-            print(f"--- Sent to agent ---\n{text}\n--- Answer ---")
-            answer = agent.send(panda, text)
+            print(f"--- Sent to agent ---\n{text}\n--- Verification ---")
+            answer = verifier.answer_verified(panda, checker, text, premise)
+            if answer is None:
+                print(f"--- Answer ---\n{verifier.failure_message(chunks)}")
+                return
+            print(f"--- Answer ---\n{answer}")
             rating = ask_feedback()
             if rating is not None:
                 feedback.save(store, question, vector, answer, rating)
