@@ -6,11 +6,14 @@ from agents import AgentsException
 from openai import OpenAI, OpenAIError
 
 import agent
+import context
+import features
 import feedback
 from pipeline import embeddings
 
 THRESHOLD = 0.4
 TOPIC_THRESHOLD = 0.25
+TOP_CHUNKS = 3
 
 
 def embed_query(client, text):
@@ -22,14 +25,33 @@ def embed_query(client, text):
     return sqlite_vec.serialize_float32(response.data[0].embedding)
 
 
-def best_match(connection, vector):
-    title, distance = connection.execute(
-        "SELECT chunks.title, chunk_vectors.distance "
+def top_chunks(connection, vector):
+    rows = connection.execute(
+        "SELECT chunks.id, chunks.source_type, chunks.title, chunks.url, chunks.text, "
+        "chunk_vectors.distance "
         "FROM chunk_vectors JOIN chunks ON chunks.id = chunk_vectors.rowid "
-        "WHERE embedding MATCH ? AND k = 1",
-        (vector,),
-    ).fetchone()
-    return title, 1 - distance
+        "WHERE embedding MATCH ? AND k = ? "
+        "ORDER BY chunk_vectors.distance",
+        (vector, TOP_CHUNKS),
+    ).fetchall()
+    return [
+        {
+            "id": chunk_id,
+            "source_type": source_type,
+            "title": title,
+            "url": url,
+            "text": text,
+            "score": 1 - distance,
+        }
+        for chunk_id, source_type, title, url, text, distance in rows
+    ]
+
+
+def describe(extracted):
+    return ", ".join(
+        f"{feature['metric']} ({'problematic' if feature['problematic'] else 'normal'})"
+        for feature in extracted
+    )
 
 
 def best_topic(connection, vector):
@@ -65,8 +87,12 @@ def main():
 
     connection = embeddings.open_database(embeddings.DATABASE_PATH)
     store = feedback.open_store()
+    run = features.load_run()
     panda = agent.build()
-    print(f"Model: {agent.MODEL}. Each question is answered on its own. Type /exit to quit.")
+    print(
+        f"Model: {agent.MODEL}. Telemetry run: {run['run_id']}. "
+        "The program ends after one answer."
+    )
 
     while True:
         try:
@@ -77,13 +103,12 @@ def main():
 
         if not text:
             continue
-        if text == "/exit":
-            return
 
         question = text
         try:
             vector = embed_query(client, text)
-            title, score = best_match(connection, vector)
+            chunks = top_chunks(connection, vector)
+            title, score = chunks[0]["title"], chunks[0]["score"]
             print(f"Best match: {title} (score {score:.3f})")
             if score < THRESHOLD:
                 topic, url, topic_score = best_topic(connection, vector)
@@ -100,11 +125,19 @@ def main():
             examples = feedback.format_examples(helpful, not_helpful)
             if examples:
                 print(f"Past feedback used: {len(helpful)} helpful, {len(not_helpful)} not helpful")
-                text = f"{examples}\n\nNew question: {text}"
+            metrics = features.top_metrics(connection, [chunk["id"] for chunk in chunks])
+            extracted = features.extract(run, metrics)
+            print(f"Metrics used: {describe(extracted)}")
+            text = context.build(text, chunks, run["run_id"], extracted)
+            if examples:
+                text = f"{examples}\n\nContext for the new question:\n{text}"
+            print(f"--- Sent to agent ---\n{text}\n--- Answer ---")
             answer = agent.send(panda, text)
             rating = ask_feedback()
             if rating is not None:
                 feedback.save(store, question, vector, answer, rating)
+                print("Feedback saved.")
+            return
         except (OpenAIError, AgentsException) as error:
             print(f"\nError: {error}", file=sys.stderr)
         except KeyboardInterrupt:

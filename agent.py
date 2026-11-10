@@ -13,7 +13,13 @@ INSTRUCTIONS = (
     "You help people find and fix problems with MySQL databases. "
     "A message can start with past answers to similar questions that users rated "
     "helpful or not helpful. Use the helpful answers as a guide, and do not repeat "
-    "the mistakes of the answers that were not helpful. Answer only the new question."
+    "the mistakes of the answers that were not helpful. "
+    "The message has a JSON object with three parts. 'documents' has text from MySQL "
+    "manual pages and solved forum questions that relate to the question. 'telemetry' "
+    "has features of metrics measured on the user's database, which compare a normal "
+    "period with the problem period. 'question' is the new question. Base your answer "
+    "on the documents and the telemetry, and name the metrics and documents you used. "
+    "Answer only the new question."
 )
 
 

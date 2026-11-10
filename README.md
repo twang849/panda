@@ -6,13 +6,15 @@ The data used in the original Panda paper is private, so this project uses publi
 
 ## What exists today
 
-- `repl.py`: a command-line prompt. It checks each question against the embeddings, sends it to the agent, then asks if the answer was helpful.
+- `repl.py`: a command-line prompt. It checks each question against the embeddings, adds related documents and telemetry features, sends it to the agent, then asks if the answer was helpful.
 - `agent.py`: the agent, built with the OpenAI Agents SDK.
 - `feedback.py`: saves each rated answer, and finds past rated answers to similar questions.
+- `features.py`: the Feature Extractor. It picks the telemetry metrics that relate to a question and describes each one with a few numbers.
+- `context.py`: the Context Aggregator. It puts the documents, the telemetry features and the question in one JSON object for the agent.
 - `pipeline/`: four scripts that build the data files, including the embeddings.
 - `sources/`: the hand-written lists those scripts use.
 
-Pages and posts are split into chunks and embedded. The chat uses the embeddings only to check each message. The matched text is not yet given to the agent.
+Pages and posts are split into chunks and embedded. The chat uses the embeddings to check each message, and gives the 3 best-matching chunks to the agent.
 
 ## Setup
 
@@ -34,7 +36,7 @@ You can also set `OPENAI_MODEL` to change the model. Then run:
 uv run python repl.py
 ```
 
-Each question is answered on its own. The agent doesn't remember earlier questions. `/exit` quits.
+The program answers one question, asks for feedback, and then ends.
 
 ## Building the data
 
@@ -104,14 +106,16 @@ These automatic searches are loose, so only about a third of the posts look usef
 
 `embeddings.db` is a SQLite file. It uses the [sqlite-vec](https://github.com/asg017/sqlite-vec) extension, so load that extension before you read it.
 
-Each page (title and text) and each post (title, question and accepted answer) is split into chunks of at most 500 tokens. A new chunk starts with the last 50 or so tokens of the chunk before it. Each chunk is embedded with OpenAI's `text-embedding-3-large` model (3,072 numbers). `search_term` is not embedded. The telemetry is not embedded, because it is numbers, not text.
+Each page (title and text) and each post (title, question and accepted answer) is split into chunks of at most 500 tokens. A new chunk starts with the last 50 or so tokens of the chunk before it. Each chunk is embedded with OpenAI's `text-embedding-3-large` model (3,072 numbers). `search_term` is not embedded. The telemetry is not embedded, because it is numbers, not text. The name and description of each metric in `sources/metric_descriptions.json` are embedded, so that a search can find the metrics that relate to a piece of text.
 
-The file has two tables:
+The file has six tables:
 
 - `chunks`: one row for each chunk, with `id`, `source_type` (`document` or `ticket`), `source_id` (the `document_id`, or the `ticket_id` as text), `title`, `url`, `chunk_index` (0 for the first chunk of an item) and `text`.
 - `chunk_vectors`: the embedding of each chunk. Its `rowid` is the same as `chunks.id`. It uses cosine distance, so search it with `WHERE embedding MATCH ? AND k = 10`.
 - `topics`: one row for each manual page, with `id`, `source_id` (the `document_id`), `title`, `url` and `text` (the title and the first 250 tokens of the page).
 - `topic_vectors`: the embedding of each topic. Its `rowid` is the same as `topics.id`. It also uses cosine distance.
+- `metrics`: one row for each of the 93 telemetry metrics, with `id`, `name` and `description`.
+- `metric_vectors`: the embedding of each metric (`name: description`). Its `rowid` is the same as `metrics.id`. It also uses cosine distance.
 
 ### Message check
 
@@ -124,6 +128,25 @@ The file has two tables:
 The two limits are `THRESHOLD` and `TOPIC_THRESHOLD` in `repl.py`.
 
 Every rebuild deletes the old file and makes a new one.
+
+### Grounding
+
+After a message passes the check, `repl.py` adds two kinds of evidence to it. This follows section 2.2 of the paper.
+
+**Documents.** The 3 chunks most similar to the message are used. The limit is `TOP_CHUNKS` in `repl.py`.
+
+**Telemetry features.** `features.py` does this in three steps:
+
+1. It compares the stored embedding of each of the 3 chunks with the metric embeddings, and keeps the 3 closest metrics. This needs no OpenAI call.
+2. It reads those metrics from one telemetry run. The run is always `run_0276628033`, a `Lock Contention` run, set by `DEFAULT_RUN` in `features.py`.
+3. It splits each metric into a normal part (`normal_rows`) and a problem part (`problem_rows`), and computes:
+   - `baseline`: the mean and the 95th percentile of the normal part.
+   - `problem`: the mean and the 95th percentile of the problem part.
+   - `trend`: the slope of a straight line fitted to the problem part, as change for each second.
+   - `correlation_with_latency`: from -1 to 1, how closely the metric moves with `Combined Avg Latency` over the full run. It is empty if the metric never changes.
+   - `problematic`: true if the mean changed by more than 3 times its standard error. The standard error is the amount the mean can change by chance. The limit is `LIMIT` in `features.py`.
+
+`context.py` then builds one JSON object with three parts: `documents`, `telemetry` and `question`. This object is the message sent to the agent. Past feedback, if there is any, is put in front of it. The chat prints the 3 metrics it used and whether each is problematic.
 
 ### Feedback
 
@@ -165,6 +188,7 @@ The paper's example questions name Aurora wait events, which this data doesn't h
 
 ## Known limits
 
+- The chat always uses the same telemetry run, whatever the question is about.
 - The telemetry uses labeled problem periods. The paper detects these automatically, so Panda gets information here that it wouldn't have in real use.
 - Each run lasts about 2 to 3 minutes, not 24 hours.
 - DBSherlock has no SQL text, table definitions or wait events.

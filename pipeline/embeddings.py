@@ -10,6 +10,7 @@ from openai import OpenAI, OpenAIError
 
 DOCUMENTS_PATH = Path("data/processed/documents.jsonl")
 TICKETS_PATH = Path("data/processed/tickets.jsonl")
+METRICS_PATH = Path("sources/metric_descriptions.json")
 DATABASE_PATH = Path("data/processed/embeddings.db")
 MODEL = "text-embedding-3-large"
 DIMENSIONS = 3072
@@ -41,6 +42,14 @@ CREATE TABLE topics (
 CREATE VIRTUAL TABLE topic_vectors USING vec0(
     embedding float[{DIMENSIONS}] distance_metric=cosine
 );
+CREATE TABLE metrics (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL
+);
+CREATE VIRTUAL TABLE metric_vectors USING vec0(
+    embedding float[{DIMENSIONS}] distance_metric=cosine
+);
 """
 
 
@@ -68,6 +77,14 @@ def read_items():
             "text": f"{record['title']}\n{record['question']}\n{record['accepted_answer']}",
         })
     return items
+
+
+def read_metrics():
+    descriptions = json.loads(METRICS_PATH.read_text())
+    return [
+        {"name": name, "description": description, "text": f"{name}: {description}"}
+        for name, description in descriptions.items()
+    ]
 
 
 def count_tokens(text):
@@ -161,7 +178,7 @@ def open_database(path):
     return connection
 
 
-def save(chunks, vectors, topics, topic_vectors):
+def save(chunks, vectors, topics, topic_vectors, metrics, metric_vectors):
     DATABASE_PATH.unlink(missing_ok=True)
     connection = open_database(DATABASE_PATH)
     with connection:
@@ -193,6 +210,15 @@ def save(chunks, vectors, topics, topic_vectors):
                 "INSERT INTO topic_vectors (rowid, embedding) VALUES (?, ?)",
                 (topic_id, sqlite_vec.serialize_float32(vector)),
             )
+        for metric_id, (metric, vector) in enumerate(zip(metrics, metric_vectors), start=1):
+            connection.execute(
+                "INSERT INTO metrics (id, name, description) VALUES (?, ?, ?)",
+                (metric_id, metric["name"], metric["description"]),
+            )
+            connection.execute(
+                "INSERT INTO metric_vectors (rowid, embedding) VALUES (?, ?)",
+                (metric_id, sqlite_vec.serialize_float32(vector)),
+            )
     connection.execute("VACUUM")
     connection.close()
 
@@ -206,13 +232,18 @@ def main():
     items = read_items()
     chunks = build_chunks(items)
     topics = build_topics(items)
-    print(f"Split {len(items)} items into {len(chunks)} chunks and {len(topics)} topics.")
+    metrics = read_metrics()
+    print(
+        f"Split {len(items)} items into {len(chunks)} chunks and {len(topics)} topics. "
+        f"Read {len(metrics)} metrics."
+    )
     vectors, chunk_tokens = embed(client, chunks)
     topic_vectors, topic_tokens = embed(client, topics)
-    save(chunks, vectors, topics, topic_vectors)
+    metric_vectors, metric_tokens = embed(client, metrics)
+    save(chunks, vectors, topics, topic_vectors, metrics, metric_vectors)
     print(
-        f"Wrote {len(chunks)} chunks and {len(topics)} topics to {DATABASE_PATH}. "
-        f"Used {chunk_tokens + topic_tokens} tokens."
+        f"Wrote {len(chunks)} chunks, {len(topics)} topics and {len(metrics)} metrics "
+        f"to {DATABASE_PATH}. Used {chunk_tokens + topic_tokens + metric_tokens} tokens."
     )
 
 

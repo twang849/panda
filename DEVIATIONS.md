@@ -1,3 +1,11 @@
 The original Panda paper uses a large amount of telemetry data ("250 database metrics collected over a period of 7 days at 1-minute granularity combining a total of 2.5𝑀 data points"). Additionally, it uses Aurora PostgreSQL, a paid service, with embeddings for "wait event docs for both Aurora PostgreSQL (APG) and MySQL (AMS) constituting a total of 2.5𝐾 documents, i.e, a total of 6.25𝑀 tokens". Therefore, we decide to use DBSherlock, an open source telemetry dataset for database problems. To replace the Aurora "historical customer tickets" that we do not have access to, we use relevant online public forum postings about related questions. To replace Aurora PostgreSQL documentation, we use MySQL docs/manual.
 
 In the QVA, since we don't have AWS Service Documents, we instead embed the 32 topics of the different documents we have, as well as the first 200 words of each document to serve as the "service description".
+
+In the Feature Extractor, the paper uses a change point detection algorithm to divide each time series into a baseline region and a problematic region. DBSherlock already labels these regions for each run, so we use the labels and do not run change point detection.
+
+The paper extracts "trend, seasonality, mean, p95, and correlation score" for each metric. We do not extract seasonality, because each DBSherlock run is only 2 to 3 minutes long and has no repeating pattern. The paper does not say how the other features are computed or how a metric is identified as problematic, so we chose these: trend is the slope of a straight line fitted to the problem region, the correlation score is the correlation with average transaction latency, and a metric is problematic when its mean changed by more than 3 times the standard error of that change.
+
+The paper also identifies problematic SQL queries and collects their SQL text and the database schema. DBSherlock has no query statistics, SQL text or schema, so we leave this part out. The Context Aggregator therefore includes the top 3 document chunks but no SQL query texts.
+
+The paper reads telemetry from the user's own database. We always use one fixed DBSherlock run with the problem "Lock Contention" (`run_0276628033`).
