@@ -6,7 +6,8 @@ The data used in the original Panda paper is private, so this project uses publi
 
 ## What exists today
 
-- `repl.py`: a command-line chat with an OpenAI model. It isn't connected to the data yet.
+- `repl.py`: a command-line chat. It sends each message to the agent.
+- `agent.py`: the chat agent, built with the OpenAI Agents SDK.
 - `pipeline/`: four scripts that build the data files, including the embeddings.
 - `sources/`: the hand-written lists those scripts use.
 

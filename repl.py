@@ -1,16 +1,13 @@
-import os
 import readline
 import sys
 
 import sqlite_vec
-from dotenv import load_dotenv
+from agents import AgentsException
 from openai import OpenAI, OpenAIError
 
+import agent
 from pipeline import embeddings
 
-load_dotenv()
-
-MODEL = os.environ.get("OPENAI_MODEL", "gpt-6-luna")
 THRESHOLD = 0.4
 
 
@@ -30,29 +27,6 @@ def best_match(client, connection, text):
     return title, 1 - distance
 
 
-def send(client, text, previous_id):
-    stream = client.responses.create(
-        model=MODEL,
-        input=text,
-        previous_response_id=previous_id,
-        stream=True,
-    )
-    response_id = previous_id
-    for event in stream:
-        if event.type == "response.output_text.delta":
-            print(event.delta, end="", flush=True)
-        elif event.type == "response.completed":
-            response_id = event.response.id
-        elif event.type == "response.incomplete":
-            reason = event.response.incomplete_details.reason
-            print(f"\n[reply cut off: {reason}]", end="")
-            response_id = event.response.id
-        elif event.type == "response.failed":
-            raise OpenAIError(event.response.error.message)
-    print()
-    return response_id
-
-
 def main():
     try:
         client = OpenAI()
@@ -60,8 +34,9 @@ def main():
         sys.exit("OPENAI_API_KEY is not set.")
 
     connection = embeddings.open_database(embeddings.DATABASE_PATH)
-    print(f"Model: {MODEL}. Type /reset to start over, /exit to quit.")
-    previous_id = None
+    panda = agent.build()
+    session = agent.new_session()
+    print(f"Model: {agent.MODEL}. Type /reset to start over, /exit to quit.")
 
     while True:
         try:
@@ -75,7 +50,7 @@ def main():
         if text == "/exit":
             return
         if text == "/reset":
-            previous_id = None
+            session = agent.new_session()
             print("Conversation cleared.")
             continue
 
@@ -85,8 +60,8 @@ def main():
             if score < THRESHOLD:
                 print(f"Score is below {THRESHOLD}. Message not sent.")
                 continue
-            previous_id = send(client, text, previous_id)
-        except OpenAIError as error:
+            agent.send(panda, text, session)
+        except (OpenAIError, AgentsException) as error:
             print(f"\nError: {error}", file=sys.stderr)
         except KeyboardInterrupt:
             print("\nStopped.")
