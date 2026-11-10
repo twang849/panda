@@ -17,6 +17,7 @@ ENCODING = tiktoken.get_encoding("cl100k_base")
 CHUNK_TOKENS = 500
 OVERLAP_TOKENS = 50
 BATCH_SIZE = 100
+TOPIC_TOKENS = 250
 SCHEMA = f"""
 CREATE TABLE chunks (
     id INTEGER PRIMARY KEY,
@@ -28,6 +29,16 @@ CREATE TABLE chunks (
     text TEXT NOT NULL
 );
 CREATE VIRTUAL TABLE chunk_vectors USING vec0(
+    embedding float[{DIMENSIONS}] distance_metric=cosine
+);
+CREATE TABLE topics (
+    id INTEGER PRIMARY KEY,
+    source_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    url TEXT,
+    text TEXT NOT NULL
+);
+CREATE VIRTUAL TABLE topic_vectors USING vec0(
     embedding float[{DIMENSIONS}] distance_metric=cosine
 );
 """
@@ -116,6 +127,16 @@ def build_chunks(items):
     return chunks
 
 
+def build_topics(items):
+    topics = []
+    for item in items:
+        if item["source_type"] != "document":
+            continue
+        tokens = ENCODING.encode(item["text"])[:TOPIC_TOKENS]
+        topics.append({**item, "text": ENCODING.decode(tokens)})
+    return topics
+
+
 def embed(client, chunks):
     vectors = []
     tokens_used = 0
@@ -128,7 +149,7 @@ def embed(client, chunks):
         )
         vectors.extend(item.embedding for item in sorted(response.data, key=lambda item: item.index))
         tokens_used += response.usage.total_tokens
-        print(f"Embedded {len(vectors)} of {len(chunks)} chunks.")
+        print(f"Embedded {len(vectors)} of {len(chunks)} texts.")
     return vectors, tokens_used
 
 
@@ -140,7 +161,7 @@ def open_database(path):
     return connection
 
 
-def save(chunks, vectors):
+def save(chunks, vectors, topics, topic_vectors):
     DATABASE_PATH.unlink(missing_ok=True)
     connection = open_database(DATABASE_PATH)
     with connection:
@@ -163,6 +184,15 @@ def save(chunks, vectors):
                 "INSERT INTO chunk_vectors (rowid, embedding) VALUES (?, ?)",
                 (chunk_id, sqlite_vec.serialize_float32(vector)),
             )
+        for topic_id, (topic, vector) in enumerate(zip(topics, topic_vectors), start=1):
+            connection.execute(
+                "INSERT INTO topics (id, source_id, title, url, text) VALUES (?, ?, ?, ?, ?)",
+                (topic_id, topic["source_id"], topic["title"], topic["url"], topic["text"]),
+            )
+            connection.execute(
+                "INSERT INTO topic_vectors (rowid, embedding) VALUES (?, ?)",
+                (topic_id, sqlite_vec.serialize_float32(vector)),
+            )
     connection.execute("VACUUM")
     connection.close()
 
@@ -175,10 +205,15 @@ def main():
         sys.exit("OPENAI_API_KEY is not set.")
     items = read_items()
     chunks = build_chunks(items)
-    print(f"Split {len(items)} items into {len(chunks)} chunks.")
-    vectors, tokens_used = embed(client, chunks)
-    save(chunks, vectors)
-    print(f"Wrote {len(chunks)} chunks to {DATABASE_PATH}. Used {tokens_used} tokens.")
+    topics = build_topics(items)
+    print(f"Split {len(items)} items into {len(chunks)} chunks and {len(topics)} topics.")
+    vectors, chunk_tokens = embed(client, chunks)
+    topic_vectors, topic_tokens = embed(client, topics)
+    save(chunks, vectors, topics, topic_vectors)
+    print(
+        f"Wrote {len(chunks)} chunks and {len(topics)} topics to {DATABASE_PATH}. "
+        f"Used {chunk_tokens + topic_tokens} tokens."
+    )
 
 
 if __name__ == "__main__":

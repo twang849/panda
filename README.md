@@ -6,12 +6,13 @@ The data used in the original Panda paper is private, so this project uses publi
 
 ## What exists today
 
-- `repl.py`: a command-line chat. It sends each message to the agent.
-- `agent.py`: the chat agent, built with the OpenAI Agents SDK.
+- `repl.py`: a command-line prompt. It checks each question against the embeddings, sends it to the agent, then asks if the answer was helpful.
+- `agent.py`: the agent, built with the OpenAI Agents SDK.
+- `feedback.py`: saves each rated answer, and finds past rated answers to similar questions.
 - `pipeline/`: four scripts that build the data files, including the embeddings.
 - `sources/`: the hand-written lists those scripts use.
 
-Pages and posts are split into chunks and embedded, but there is no search or prompt code yet.
+Pages and posts are split into chunks and embedded. The chat uses the embeddings only to check each message. The matched text is not yet given to the agent.
 
 ## Setup
 
@@ -33,7 +34,7 @@ You can also set `OPENAI_MODEL` to change the model. Then run:
 uv run python repl.py
 ```
 
-In the chat, `/reset` starts a new conversation and `/exit` quits.
+Each question is answered on its own. The agent doesn't remember earlier questions. `/exit` quits.
 
 ## Building the data
 
@@ -109,8 +110,33 @@ The file has two tables:
 
 - `chunks`: one row for each chunk, with `id`, `source_type` (`document` or `ticket`), `source_id` (the `document_id`, or the `ticket_id` as text), `title`, `url`, `chunk_index` (0 for the first chunk of an item) and `text`.
 - `chunk_vectors`: the embedding of each chunk. Its `rowid` is the same as `chunks.id`. It uses cosine distance, so search it with `WHERE embedding MATCH ? AND k = 10`.
+- `topics`: one row for each manual page, with `id`, `source_id` (the `document_id`), `title`, `url` and `text` (the title and the first 250 tokens of the page).
+- `topic_vectors`: the embedding of each topic. Its `rowid` is the same as `topics.id`. It also uses cosine distance.
+
+### Message check
+
+`repl.py` embeds each message and compares it with the stored embeddings before it calls the agent:
+
+1. If the most similar chunk has a score of 0.4 or more, the message is sent as typed.
+2. If not, the message is compared with the 32 topics. If the most similar topic has a score of 0.25 or more, the message is sent with a note that names the topic and its URL.
+3. If not, nothing is sent, and the chat asks you to revise the message or add more context.
+
+The two limits are `THRESHOLD` and `TOPIC_THRESHOLD` in `repl.py`.
 
 Every rebuild deletes the old file and makes a new one.
+
+### Feedback
+
+After each answer, `repl.py` asks `Was this helpful?`. If you answer `y` or `n`, `feedback.py` saves the question, the answer and the rating in `data/feedback.db`. Press Enter to skip, and nothing is saved.
+
+Before each new question goes to the agent, `feedback.py` finds the most similar saved questions: up to 3 with a helpful answer and up to 3 with an answer that was not helpful. Their questions and answers are put in front of the new question, so the agent can copy what worked and avoid what didn't.
+
+`data/feedback.db` is a SQLite file that uses sqlite-vec, like `embeddings.db`. It is a separate file so that a rebuild of the embeddings doesn't delete it. It isn't stored in git. Delete the file to clear all feedback. It has two tables:
+
+- `feedback`: one row for each rated answer, with `id`, `query`, `response`, `helpful` (1 or 0) and `created_at`.
+- `feedback_vectors`: the embedding of each question, with the same `helpful` value. Its `rowid` is the same as `feedback.id`.
+
+The question embedding made for the message check is used again here, so feedback adds no OpenAI cost.
 
 ## Testing search with the answer key
 
