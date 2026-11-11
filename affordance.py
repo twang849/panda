@@ -4,8 +4,7 @@ INSTRUCTIONS = (
     "After each fix that you recommend, add a line that starts with 'Expected impact:'. "
     "On that line, name one metric from the telemetry that the fix should change, and "
     "state the usual change that the documents report for the same fix on similar "
-    "databases. If the documents do not state the impact, write that the documents do "
-    "not state it. Do not invent numbers."
+    "databases. If the documents do not state the impact, exclude that line. Do not invent numbers."
 )
 RISKS = [
     (
