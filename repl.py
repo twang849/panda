@@ -147,7 +147,9 @@ def main():
             metrics = features.top_metrics(connection, [chunk["id"] for chunk in chunks])
             extracted = features.extract(run, metrics)
             print(f"Metrics used: {describe(extracted)}")
-            premise = context.build(text, chunks, run["run_id"], extracted)
+            queries = features.recent_queries(run["run_id"])
+            print(f"Recent queries used: {len(queries)}")
+            premise = context.build(text, chunks, run["run_id"], extracted, queries)
             text = premise
             if examples:
                 text = f"{examples}\n\nContext for the new question:\n{text}"

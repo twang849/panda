@@ -1,0 +1,30 @@
+{
+  "run_0276628033": [
+    "SELECT d_next_o_id, d_tax FROM district WHERE d_w_id = 1 AND d_id = 1 FOR UPDATE",
+    "UPDATE district SET d_next_o_id = d_next_o_id + 1 WHERE d_w_id = 1 AND d_id = 1",
+    "UPDATE warehouse SET w_ytd = w_ytd + 3482.17 WHERE w_id = 1",
+    "UPDATE district SET d_ytd = d_ytd + 3482.17 WHERE d_w_id = 1 AND d_id = 1",
+    "SELECT s_quantity, s_data, s_dist_01 FROM stock WHERE s_i_id = 48213 AND s_w_id = 1 FOR UPDATE",
+    "UPDATE stock SET s_quantity = 37, s_ytd = s_ytd + 5, s_order_cnt = s_order_cnt + 1 WHERE s_i_id = 48213 AND s_w_id = 1",
+    "INSERT INTO oorder (o_id, o_d_id, o_w_id, o_c_id, o_entry_d, o_ol_cnt, o_all_local) VALUES (3184, 1, 1, 1207, NOW(), 9, 1)",
+    "UPDATE customer SET c_balance = c_balance - 3482.17, c_ytd_payment = c_ytd_payment + 3482.17, c_payment_cnt = c_payment_cnt + 1 WHERE c_w_id = 1 AND c_d_id = 1 AND c_id = 1207"
+  ],
+  "run_0041d25bbb": [
+    "FLUSH TABLES WITH READ LOCK",
+    "SHOW CREATE TABLE `order_line`",
+    "SELECT /*!40001 SQL_NO_CACHE */ * FROM `order_line`",
+    "SELECT /*!40001 SQL_NO_CACHE */ * FROM `stock`",
+    "SELECT /*!40001 SQL_NO_CACHE */ * FROM `customer`",
+    "SELECT c_discount, c_last, c_credit FROM customer WHERE c_w_id = 14 AND c_d_id = 6 AND c_id = 2291",
+    "UPDATE stock SET s_quantity = 52, s_ytd = s_ytd + 4, s_order_cnt = s_order_cnt + 1 WHERE s_i_id = 77120 AND s_w_id = 14",
+    "INSERT INTO order_line (ol_o_id, ol_d_id, ol_w_id, ol_number, ol_i_id, ol_supply_w_id, ol_quantity, ol_amount, ol_dist_info) VALUES (3051, 6, 14, 1, 77120, 14, 4, 211.36, 'kq0vXcR2uJ1mWb7tYz5hDfPa')"
+  ],
+  "run_af03b84baa": [
+    "SELECT c.c_id, c.c_last, o.o_id, ol.ol_i_id, ol.ol_amount, s.s_quantity FROM customer c JOIN oorder o ON o.o_c_id = c.c_id JOIN order_line ol ON ol.ol_o_id = o.o_id JOIN stock s ON s.s_i_id = ol.ol_i_id WHERE ol.ol_amount > 500 AND s.s_quantity < 20 AND c.c_last LIKE '%BAR%'",
+    "SELECT i_price, i_name, i_data FROM item WHERE i_id = 30417",
+    "SELECT c_discount, c_last, c_credit FROM customer WHERE c_w_id = 9 AND c_d_id = 3 AND c_id = 812",
+    "SELECT o_id, o_carrier_id, o_entry_d FROM oorder WHERE o_w_id = 9 AND o_d_id = 3 AND o_c_id = 812 ORDER BY o_id DESC LIMIT 1",
+    "UPDATE stock SET s_quantity = 61, s_ytd = s_ytd + 7, s_order_cnt = s_order_cnt + 1 WHERE s_i_id = 30417 AND s_w_id = 9",
+    "UPDATE district SET d_next_o_id = d_next_o_id + 1 WHERE d_w_id = 9 AND d_id = 3"
+  ]
+}

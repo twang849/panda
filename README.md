@@ -12,8 +12,8 @@ The data used in the original Panda paper is private, so this project uses publi
 - `attribution.py`: Source Attribution. After an answer is verified, it lists the retrieved manual pages and forum posts as sources, each with its title, its link and the sentences that the answer copied from it. It adds a mark such as `[s1]` after each answer sentence that is copied word for word from a passage.
 - `affordance.py`: the Affordance Mechanism. It tells the agent to add an `Expected impact:` line after each fix, and it prints a warning when an answer has a high-risk action such as `DROP` or `DELETE`.
 - `feedback.py`: saves each rated answer, and finds past rated answers to similar questions.
-- `features.py`: the Feature Extractor. It picks the telemetry metrics that relate to a question and describes each one with a few numbers.
-- `context.py`: the Context Aggregator. It puts the documents, the telemetry features and the question in one JSON object for the agent.
+- `features.py`: the Feature Extractor. It picks the telemetry metrics that relate to a question and describes each one with a few numbers. It also reads the recent queries of the run.
+- `context.py`: the Context Aggregator. It puts the documents, the telemetry features, the recent queries and the question in one JSON object for the agent.
 - `pipeline/`: four scripts that build the data files, including the embeddings.
 - `sources/`: the hand-written lists those scripts use.
 
@@ -158,6 +158,10 @@ After a message passes the check, `repl.py` adds two kinds of evidence to it. Th
    - `problematic`: true if the mean changed by more than 3 times its standard error. The standard error is the amount the mean can change by chance. The limit is `LIMIT` in `features.py`.
 
 `context.py` then builds one JSON object with three parts: `documents`, `telemetry` and `question`. This object is the message sent to the agent. Past feedback, if there is any, is put in front of it. The chat prints the 3 metrics it used and whether each is problematic.
+
+### Recent queries
+
+DBSherlock did not record SQL text. `sources/recent_queries.json` has a hand-written list of SQL statements for each of the 3 runs in the example questions below. They are not recorded data: they are statements of the TPC-C workload that DBSherlock ran, plus statements that would cause the problem of that run. `features.py` reads the list for the chosen run, and `context.py` puts it in `telemetry` as `recent_queries`. A run that is not in the file gets an empty list. The chat prints how many queries it used.
 
 ### Feedback
 

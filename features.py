@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 
 RUNS_PATH = Path("data/processed/telemetry_runs.jsonl")
+QUERIES_PATH = Path("sources/recent_queries.json")
 DEFAULT_RUN = "run_0276628033"
 TOP_METRICS = 3
 LATENCY = "Combined Avg Latency"
@@ -18,6 +19,11 @@ def load_run(run_id=DEFAULT_RUN):
             if run["run_id"] == run_id:
                 return run
     raise ValueError(f"Run {run_id} is not in {RUNS_PATH}.")
+
+
+def recent_queries(run_id):
+    with QUERIES_PATH.open() as file:
+        return json.load(file).get(run_id, [])
 
 
 def top_metrics(connection, chunk_ids):
