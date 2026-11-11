@@ -1,3 +1,4 @@
+import argparse
 import readline
 import sys
 
@@ -82,7 +83,22 @@ def ask_feedback():
             return False
 
 
+def parse_arguments():
+    parser = argparse.ArgumentParser(description="Ask Panda about a MySQL problem.")
+    parser.add_argument(
+        "--run",
+        default=features.DEFAULT_RUN,
+        help="ID of the DBSherlock telemetry run to use (default: %(default)s)",
+    )
+    return parser.parse_args()
+
+
 def main():
+    arguments = parse_arguments()
+    try:
+        run = features.load_run(arguments.run)
+    except ValueError as error:
+        sys.exit(str(error))
     try:
         client = OpenAI()
     except OpenAIError:
@@ -90,7 +106,6 @@ def main():
 
     connection = embeddings.open_database(embeddings.DATABASE_PATH)
     store = feedback.open_store()
-    run = features.load_run()
     panda = agent.build()
     checker = verifier.build()
     print(

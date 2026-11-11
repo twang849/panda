@@ -41,6 +41,14 @@ uv run python repl.py
 
 The program answers one question, asks for feedback, and then ends.
 
+The telemetry comes from one DBSherlock run. To use a different run, give its ID with `--run`:
+
+```
+uv run python repl.py --run run_0041d25bbb
+```
+
+Without `--run`, the program uses `run_0276628033`, a `Lock Contention` run. `data/processed/telemetry_answers.json` lists the problem of each run.
+
 ## Building the data
 
 The built `data/` folder is stored in git, so you only need these steps to rebuild it. Run them from the project folder:
@@ -141,7 +149,7 @@ After a message passes the check, `repl.py` adds two kinds of evidence to it. Th
 **Telemetry features.** `features.py` does this in three steps:
 
 1. It compares the stored embedding of each of the 3 chunks with the metric embeddings, and keeps the 3 closest metrics. This needs no OpenAI call.
-2. It reads those metrics from one telemetry run. The run is always `run_0276628033`, a `Lock Contention` run, set by `DEFAULT_RUN` in `features.py`.
+2. It reads those metrics from one telemetry run. The run is the one given with `--run`. If none is given, it is `run_0276628033`, a `Lock Contention` run, set by `DEFAULT_RUN` in `features.py`.
 3. It splits each metric into a normal part (`normal_rows`) and a problem part (`problem_rows`), and computes:
    - `baseline`: the mean and the 95th percentile of the normal part.
    - `problem`: the mean and the 95th percentile of the problem part.
@@ -191,15 +199,15 @@ When you build the search:
 
 ### Example questions
 
-The paper's example questions name Aurora wait events, which this data doesn't have. These three questions describe the same kind of problem using the DBSherlock metrics, one for each problem in the answer key:
+The paper's example questions name Aurora wait events, which this data doesn't have. These three questions describe the same kind of problem using the DBSherlock metrics, one for each problem in the answer key. Start the program with the run shown, so that the telemetry is from the same kind of problem as the question:
 
-- **`Lock Contention`:** For my MySQL database, I see a lot of sessions waiting for row locks, and the lock wait time keeps going up. What's the issue and how can I fix it?
-- **`DB Backup`:** For my MySQL database, queries get slow every time `mysqldump` runs, and disk reads go up sharply. What's the issue and how can I fix it?
-- **`Poorly Written Query`:** For my MySQL database, I see high CPU use and a very large number of "read next row" requests, but few rows are changed. What's the issue and how can I fix it?
+- **`Lock Contention`** (`run_0276628033`, the default)**:** For my MySQL database, I see a lot of sessions waiting for row locks, the lock wait time keeps going up, and parallel updates fail with "Lock wait timeout exceeded; try restarting transaction". What's the issue and how can I fix it?
+- **`DB Backup`** (`--run run_0041d25bbb`)**:** For my MySQL database, queries get slow every time I run `mysqldump` to back up the large live production database, and disk reads go up sharply. What's the issue and how can I fix it?
+- **`Poorly Written Query`** (`--run run_af03b84baa`)**:** For my MySQL database, a slow SELECT ... WHERE query with joins reads a very large number of rows with "read next row" requests, but few rows are changed. Can I add an index to make it faster? What's the issue and how can I fix it?
 
 ## Known limits
 
-- The chat always uses the same telemetry run, whatever the question is about.
+- The chat does not choose a telemetry run from the question. It uses the run given with `--run`, or the default run.
 - The telemetry uses labeled problem periods. The paper detects these automatically, so Panda gets information here that it wouldn't have in real use.
 - Each run lasts about 2 to 3 minutes, not 24 hours.
 - DBSherlock has no SQL text, table definitions or wait events.
