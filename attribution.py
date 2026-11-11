@@ -25,8 +25,6 @@ def passage_sentences(text):
 def sources(chunks):
     documents = {}
     for chunk in chunks:
-        if chunk["source_type"] == "ticket":
-            continue
         document = documents.setdefault(
             chunk["url"],
             {"title": chunk["title"], "url": chunk["url"], "text": "", "sentences": [], "quotes": []},
@@ -76,8 +74,6 @@ def cite(answer, documents):
 
 
 def format_sources(documents):
-    if not documents:
-        return "Sources: none. Only forum posts matched this question, and they are not shown."
     lines = ["Sources:"]
     for number, document in enumerate(documents, 1):
         lines.append(f"[s{number}]: {document['title']} ({document['url']})")
