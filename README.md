@@ -14,6 +14,8 @@ The data used in the original Panda paper is private, so this project uses publi
 - `feedback.py`: saves each rated answer, and finds past rated answers to similar questions.
 - `features.py`: the Feature Extractor. It picks the telemetry metrics that relate to a question and describes each one with a few numbers. It also reads the recent queries of the run.
 - `context.py`: the Context Aggregator. It puts the documents, the telemetry features, the recent queries and the question in one JSON object for the agent.
+- `calculator.py`: the calculator. With `--calculator`, the agent can run Python code on all 93 metrics of the run, and the verifier sees the code and its output.
+- `compare.py`: answers the example questions with and without the calculator, and has a judge compare the answers.
 - `pipeline/`: four scripts that build the data files, including the embeddings.
 - `sources/`: the hand-written lists those scripts use.
 
@@ -183,6 +185,24 @@ This follows section 2.5 of the paper. `affordance.py` does two things:
 **Expected impact.** `INSTRUCTIONS` in `affordance.py` is added to the agent's instructions. It tells the agent to write a line that starts with `Expected impact:` after each fix. The line names one telemetry metric that the fix should change, and the usual change that the documents report for that fix. If the documents do not report it, the agent must say so and must not invent numbers.
 
 **High-risk actions.** `RISKS` in `affordance.py` is a fixed list of 10 actions that can lose data or stop the database, for example `DROP`, `DELETE`, `KILL`, a change of isolation level and a server restart. Each has a search pattern and a one-line reason. After an answer is verified, `repl.py` searches the answer for each pattern and prints a `--- Warning ---` section that lists each action found and its reason. This needs no OpenAI call.
+
+### Calculator
+
+The paper notes that LLMs cannot do complicated math, and the Feature Extractor gives the agent only 3 metrics. Start the chat with `--calculator` to give the agent a tool named `run_python`:
+
+```
+uv run python repl.py --calculator
+```
+
+The tool runs the agent's code in a separate Python process and returns what it prints. The code starts with two pandas DataFrames, `baseline` and `problem`, with one column for each of the 93 metrics and one row for each second, and `metrics`, a dict of metric descriptions. Row numbers are reset, so the code can't tell which rows were left out of both lists. Each call has a limit of 20 seconds and 4,000 characters of output, and an answer can use at most 6 calls. Answer Verification adds each call's code and output to the premise. The chat prints the calls before the answer.
+
+### Comparing with and without the calculator
+
+```
+uv run python compare.py
+```
+
+This answers the three example questions below with `gpt-5.6-sol`, once without and once with the calculator, using the same documents and telemetry features. Then `gpt-6.1-sol` compares each pair twice with `judge_prompt.md`, once in each order. It also counts the metrics named in each answer and checks the telemetry numbers against the context and the tool output. It stops when the estimated cost reaches `--budget` dollars (default 2). The results are in `results/compare.md` and `results/compare.json`.
 
 ## Testing search with the answer key
 
