@@ -1,3 +1,4 @@
+import json
 from typing import Literal
 
 from agents import Agent
@@ -15,7 +16,9 @@ INSTRUCTIONS = (
     "Inference task. The message has a premise and a hypothesis. The premise is a JSON "
     "object with 'documents' (text from MySQL manual pages and solved forum questions) "
     "and 'telemetry' (features of metrics measured on the user's database, and the "
-    "recent SQL statements that ran on it). The "
+    "recent SQL statements that ran on it). The premise can be followed by "
+    "'calculations': Python code that the answer ran on the full telemetry, and the "
+    "output of that code. Treat that output as part of the premise. The "
     "hypothesis is an answer that was generated for the 'question' in the premise. "
     "Reply 'accept' when the premise supports the main claims and recommendations of "
     "the hypothesis. Reply 'reject' when the premise contradicts the hypothesis. Reply "
@@ -37,10 +40,18 @@ def verify(verifier, premise, answer):
     return agent.send(verifier, f"Premise:\n{premise}\n\nHypothesis:\n{answer}")
 
 
-def answer_verified(panda, verifier, text, premise):
+def with_calculations(premise, calls):
+    if not calls:
+        return premise
+    return f"{premise}\n\ncalculations:\n{json.dumps(calls, indent=2)}"
+
+
+def answer_verified(panda, verifier, text, premise, calls=None):
     for attempt in range(1, MAX_TRIES + 1):
+        if calls is not None:
+            calls.clear()
         answer = agent.send(panda, text)
-        label = verify(verifier, premise, answer)
+        label = verify(verifier, with_calculations(premise, calls), answer)
         print(f"Try {attempt} of {MAX_TRIES}: the verifier replied '{label}'")
         if label == "accept":
             return answer

@@ -9,6 +9,7 @@ from openai import OpenAI, OpenAIError
 import affordance
 import agent
 import attribution
+import calculator
 import context
 import features
 import feedback
@@ -90,6 +91,11 @@ def parse_arguments():
         default=features.DEFAULT_RUN,
         help="ID of the DBSherlock telemetry run to use (default: %(default)s)",
     )
+    parser.add_argument(
+        "--calculator",
+        action="store_true",
+        help="let the agent run Python code on the full telemetry of the run",
+    )
     return parser.parse_args()
 
 
@@ -106,10 +112,16 @@ def main():
 
     connection = embeddings.open_database(embeddings.DATABASE_PATH)
     store = feedback.open_store()
-    panda = agent.build()
+    calls = None
+    if arguments.calculator:
+        tool, calls = calculator.build(run)
+        panda = agent.build([tool])
+    else:
+        panda = agent.build()
     checker = verifier.build()
     print(
         f"Model: {agent.MODEL}. Telemetry run: {run['run_id']}. "
+        f"Calculator: {'on' if arguments.calculator else 'off'}. "
         "The program ends after one answer."
     )
 
@@ -154,10 +166,12 @@ def main():
             if examples:
                 text = f"{examples}\n\nContext for the new question:\n{text}"
             print(f"--- Sent to agent ---\n{text}\n--- Verification ---")
-            answer = verifier.answer_verified(panda, checker, text, premise)
+            answer = verifier.answer_verified(panda, checker, text, premise, calls)
             if answer is None:
                 print(f"--- Answer ---\n{verifier.failure_message(chunks)}")
                 return
+            if calls:
+                print(f"--- Calculations ---\n{calculator.describe(calls)}")
             print(f"--- Answer ---\n{attribution.attribute(answer, chunks)}")
             warning = affordance.warn(answer)
             if warning:
